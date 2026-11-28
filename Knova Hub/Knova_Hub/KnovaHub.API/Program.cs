@@ -29,6 +29,14 @@ builder.Services.AddSingleton(jwt);
 
 // Inyección de dependencias
 
+// Servicio de correo electrónico (Gmail SMTP).
+// Las credenciales se configuran mediante User Secrets
+// o variables de entorno.
+builder.Services.Configure<EmailSettings>(
+    builder.Configuration.GetSection(EmailSettings.SectionName));
+
+builder.Services.AddScoped<IEmailService, EmailService>();
+
 // Repositorios existentes
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
