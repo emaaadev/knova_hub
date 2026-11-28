@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Recupera el acceso a tu cuenta de Knova Hub.">
+    <title>Recuperar contraseña — Knova Hub</title>
+    <link rel="stylesheet" href="./css/auth.css">
+    <script src="./js/auth.js" defer></script>
+</head>
+
+<body>
+    <a class="skip-link" href="#contenido">Saltar al formulario</a>
+
+    <main class="auth-layout" id="contenido">
+        <aside class="auth-brand" aria-hidden="true">
+            <div class="auth-brand-inner">
+                <span class="brand-mark" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </span>
+                <p class="auth-brand-kicker">Knova Hub</p>
+                <h1>El conocimiento de tu empresa, conectado.</h1>
+                <p>Recupera el acceso a tu cuenta en pocos pasos.</p>
+            </div>
+        </aside>
+
+        <section class="auth-panel" aria-labelledby="forgot-title">
+            <div class="auth-form-wrap">
+                <a class="auth-logo" href="../home/index.html" aria-label="Knova Hub — Inicio">
+                    <img src="../assets/logo.png" alt="Knova Hub" width="1983" height="793">
+                </a>
+
+                <div class="auth-heading">
+                    <h2 id="forgot-title">¿Olvidaste tu contraseña?</h2>
+                    <p>Ingresa tu correo corporativo y te enviaremos un enlace para restablecerla.</p>
+                </div>
+
+                <form id="forgot-form" class="auth-form" novalidate>
+                    <div class="form-message" role="alert" hidden></div>
+
+                    <div class="field">
+                        <label for="email">Correo corporativo <span class="req">*</span></label>
+                        <input type="email" id="email" name="email"
+                            placeholder="contacto@empresa.com" autocomplete="email" required>
+                    </div>
+
+                    <button class="button button-primary" type="submit">Enviar enlace</button>
+                </form>
+
+                <p class="auth-switch">
+                    ¿La recordaste?
+                    <a href="login.html">Volver a iniciar sesión</a>
+                </p>
+            </div>
+        </section>
+    </main>
+</body>
+
+</html>
