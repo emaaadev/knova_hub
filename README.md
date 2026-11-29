@@ -53,6 +53,30 @@ La clave para firmar los tokens **no está en el repositorio**. Cada desarrollad
 
 En producción, la clave se pasa con la variable de entorno `Jwt__Key`.
 
+
+## Configuración local: servicio de correo (Gmail SMTP)
+Las credenciales de Google se encuentran en el Gist compartido por WhatsApp.
+
+1. En Visual Studio, haz clic derecho en `KnovaHub.API` > **Manage User Secrets**.
+2. Agrega la sección `EmailSettings` compartida, sin eliminar las configuraciones existentes.
+3. Desde la raíz de la solución, restaura los paquetes NuGet:
+
+   ```powershell
+   dotnet restore
+   ```
+
+   Si las dependencias no están registradas, instala los siguientes paquetes:
+
+   ```powershell
+   dotnet add .\KnovaHub.InfrastructureLayer package MailKit --version 5.0.0
+   dotnet add .\KnovaHub.InfrastructureLayer package System.Threading.RateLimiting --version 8.0.0
+   ```
+
+4. Reinicia la API.
+
+**Importante:** No publicar las credenciales en el repositorio.
+
+
 ## Configuración local: clave de la IA (Claude)
 
 La IA usa la API de Claude. La clave **no está en el repositorio**: pídesela a Johan por mensaje directo (es personal, no la compartas) y guárdala en User Secrets.

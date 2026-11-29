@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Runtime;
 using System.Text;
 
@@ -41,6 +43,26 @@ builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
 builder.Services.AddScoped<IRegistrationRequestRepository, RegistrationRequestRepository>();
+
+// Repositorio de recuperación de contraseña.
+builder.Services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
+
+// Configuración de recuperación de contraseña.
+var passwordRecoverySettings = builder.Configuration
+    .GetSection(PasswordRecoverySettings.SectionName)
+    .Get<PasswordRecoverySettings>()
+    ?? throw new InvalidOperationException(
+        "Falta la configuración de recuperación de contraseña.");
+
+builder.Services.AddSingleton(passwordRecoverySettings);
+
+builder.Services.AddSingleton<
+    IPasswordRecoveryLimiter,
+    PasswordRecoveryLimiter>();
+
+builder.Services.AddScoped<
+    IPasswordRecoveryService,
+    PasswordRecoveryService>();
 
 // Servicios existentes
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -148,6 +170,49 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
+// Limitación de solicitudes de recuperación de contraseña.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode =
+        StatusCodes.Status429TooManyRequests;
+
+    // Solicitudes de recuperación por dirección IP.
+    options.AddPolicy("ForgotPassword", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Intentos de restablecimiento por dirección IP.
+    options.AddPolicy("ResetPassword", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new
+            {
+                message = "Demasiadas solicitudes. Inténtalo más tarde."
+            },
+            cancellationToken);
+    };
+});
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -164,6 +229,7 @@ app.UseHttpsRedirection();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 
