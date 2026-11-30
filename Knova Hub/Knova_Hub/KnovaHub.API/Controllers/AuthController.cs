@@ -99,8 +99,8 @@ public class AuthController : ControllerBase
             {
                 return BadRequest(new
                 {
-                    message = "El enlace de recuperación no es válido " +
-                              "o ha expirado."
+                    code = "INVALID_TOKEN",
+                    message = "El enlace de recuperación no es válido o ha expirado."
                 });
             }
 

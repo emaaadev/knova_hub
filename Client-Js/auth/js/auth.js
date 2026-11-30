@@ -510,8 +510,7 @@ if (resetForm) {
             // Token inválido, utilizado o expirado.
             if (
                 response.status === 400 &&
-                data.message ===
-                "El enlace de recuperación no es válido o ha expirado."
+                data.code === "INVALID_TOKEN"
             ) {
                 showExpired(data.message);
                 return;
