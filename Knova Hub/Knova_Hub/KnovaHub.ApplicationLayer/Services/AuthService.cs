@@ -171,6 +171,7 @@ public class AuthService : IAuthService
         var activity = user.Company?.Activity ?? string.Empty;
         var phone = user.Company?.Phone ?? string.Empty;
         var address = user.Company?.Address ?? string.Empty;
+        var departments = GetDepartmentNames(user);
 
         var claims = new List<Claim>
         {
@@ -210,7 +211,25 @@ public class AuthService : IAuthService
             Activity = activity,
             Phone = phone,
             Address = address,
+            Departments = departments,
             MustChangePassword = user.MustChangePassword
         };
+    }
+
+    /// <summary>
+    /// Nombres de los departamentos del usuario: el suyo (rol Usuario) y los que supervisa (rol Supervisor).
+    /// Se devuelven todos los asignados, también los desactivados, sin repetir y en orden alfabético.
+    /// Un usuario sin departamento recibe una lista vacía.
+    /// </summary>
+    private static List<string> GetDepartmentNames(User user)
+    {
+        return user.SupervisedDepartments
+            .Select(sd => sd.Department)
+            .Append(user.Department)
+            .Where(d => d is not null && !string.IsNullOrWhiteSpace(d.Name))
+            .Select(d => d!.Name.Trim())
+            .Distinct(StringComparer.InvariantCultureIgnoreCase)
+            .OrderBy(name => name, StringComparer.InvariantCultureIgnoreCase)
+            .ToList();
     }
 }
