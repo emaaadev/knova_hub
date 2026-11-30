@@ -22,6 +22,10 @@ public class AuthResponseDto
     /// <summary>Dirección física de la empresa (se muestra en "Tu empresa").</summary>
     public string Address { get; set; } = string.Empty;
 
+    /// <summary> Nombres de los departamentos del usuario: el suyo (rol Usuario) 
+    /// o todos los que supervisa (rol Supervisor). Va vacía si no tiene ninguno.
+    /// </summary>
+    public List<string> Departments { get; set; } = new();
     /// <summary>True si el usuario debe cambiar su contraseña en su primer inicio de sesión.</summary>
     public bool MustChangePassword { get; set; }
 }

@@ -28,6 +28,15 @@ function setTruncated(element, value, max) {
     }
 }
 
+// // Muestra los departamentos separados por coma, o N/A si el usuario no tiene ninguno.
+function departmentsText(user) {
+    const names = Array.isArray(user.departments)
+        ? user.departments.map(name => (name ?? "").toString().trim()).filter(Boolean)
+        : [];
+
+    return names.length ? names.join(", ") : COMPANY_NA;
+}
+
 function renderCompany(user) {
     $("greeting").textContent = `Hola, ${user.fullName || "usuario"}`;
     $("welcome-company").textContent = user.companyName || "";
@@ -43,6 +52,7 @@ function renderCompany(user) {
     $("company-phone").textContent = displayValue(user.phone);
     $("company-sector").textContent = displayValue(user.sector);
     setTruncated($("company-address"), user.address, ADDRESS_MAX_LENGTH);
+    $("company-department").textContent = departmentsText(user);
     setTruncated($("company-activity"), user.activity, ACTIVITY_MAX_LENGTH);
 }
 
