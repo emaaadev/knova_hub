@@ -10,7 +10,7 @@ namespace KnovaHub.API.Controllers;
 
 [ApiController]
 [Route("api/documents")]
-[Authorize]
+[Authorize(Policy = Policies.AccesoEmpresarial)]
 public class DocumentsController : ControllerBase
 {
     private readonly IDocumentService _documents;

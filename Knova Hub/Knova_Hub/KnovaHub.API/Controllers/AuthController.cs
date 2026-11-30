@@ -56,6 +56,14 @@ public class AuthController : ControllerBase
             var response = await _auth.LoginAsync(dto);
             return Ok(response);
         }
+        catch (CompanyInactiveException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                code = "COMPANY_INACTIVE",
+                message = ex.Message
+            });
+        }
         catch (InvalidCredentialsException ex)
         {
             return Unauthorized(new { message = ex.Message });

@@ -128,11 +128,17 @@ public class AuthService : IAuthService
         if (user.RoleId == SystemRoles.AdminPlataformaRoleId)
             throw new InvalidCredentialsException();
 
-        if (!HasValidCompany(user)
-            || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
-        {
+        // Primero se verifica la contraseña.
+        if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
             throw new InvalidCredentialsException();
-        }
+
+        // Verificar que el usuario pertenece a una empresa válida.
+        if (user.CompanyId is null || user.Company is null)
+            throw new InvalidCredentialsException();
+
+        // Impedir el acceso a empresas desactivadas.
+        if (!user.Company.IsActive)
+            throw new CompanyInactiveException();
 
         return BuildResponse(user);
     }
@@ -163,15 +169,6 @@ public class AuthService : IAuthService
 
         // Generar el JWT propio de Knova Hub.
         return BuildResponse(user);
-    }
-
-    // El AdminPlataforma puede no tener empresa; el resto necesita una empresa activa.
-    private static bool HasValidCompany(User user)
-    {
-        if (user.Company is null)
-            return user.CompanyId is null && user.RoleId == SystemRoles.AdminPlataformaRoleId;
-
-        return user.Company.IsActive;
     }
 
     private static bool IsStrongPassword(string password)

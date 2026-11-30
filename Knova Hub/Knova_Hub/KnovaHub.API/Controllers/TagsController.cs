@@ -9,6 +9,7 @@ namespace KnovaHub.API.Controllers;
 
 [ApiController]
 [Route("api/tags")]
+[Authorize(Policy = Policies.AccesoEmpresarial)]
 [Authorize]
 public class TagsController : ControllerBase
 {

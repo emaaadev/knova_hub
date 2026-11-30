@@ -9,6 +9,7 @@ namespace KnovaHub.API.Controllers;
 
 [ApiController]
 [Route("api/categories")]
+[Authorize(Policy = Policies.AccesoEmpresarial)]
 [Authorize]
 public class CategoriesController : ControllerBase
 {
