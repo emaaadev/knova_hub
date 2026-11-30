@@ -12,8 +12,10 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
-using System.Runtime;
 using System.Text;
+using KnovaHub.API.Services;
+using System.Security.Claims;
+using KnovaHub.DomainLayer.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -70,6 +72,10 @@ builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IRegistrationRequestService, RegistrationRequestService>();
+// Validación de tokens de Google.
+builder.Services.AddScoped<
+    IGoogleTokenValidator,
+    GoogleTokenValidator>();
 
 
 // Repositorios de documentos, categorías y etiquetas
@@ -79,6 +85,10 @@ builder.Services.AddScoped<ITagRepository, TagRepository>();
 builder.Services.AddScoped<IQueryLogRepository, QueryLogRepository>();
 builder.Services.AddScoped<ICompanyRepository, CompanyRepository>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
+// Servicio de administración de plataforma.
+builder.Services.AddScoped<
+    IPlatformCompanyService,
+    PlatformCompanyService>();
 
 // Servicios de documentos, categorías y etiquetas
 builder.Services.AddScoped<IDocumentService, DocumentService>();
@@ -117,7 +127,6 @@ builder.Services.AddHttpClient<IAiService, ClaudeAiService>(client =>
     client.BaseAddress = new Uri(aiSettings.BaseUrl);
     client.Timeout = Timeout.InfiniteTimeSpan; // el tiempo máximo lo controla ClaudeAiService
 });
-
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -130,8 +139,96 @@ builder.Services
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwt.Issuer,
             ValidAudience = jwt.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(jwt.Key)),
             ClockSkew = TimeSpan.Zero
+        };
+
+        // Validar el estado actual del usuario y su empresa.
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var principal = context.Principal;
+
+                var userIdClaim = principal?
+                    .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+                if (!int.TryParse(userIdClaim, out var userId))
+                {
+                    context.Fail("Usuario no válido.");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices
+                    .GetRequiredService<KnovaHubDbContext>();
+
+                var user = await db.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == userId)
+                    .Select(u => new
+                    {
+                        u.IsActive,
+                        u.RoleId,
+                        u.CompanyId,
+                        u.DepartmentId,
+                        RoleName = u.Role!.Name,
+                        CompanyIsActive = u.Company != null
+                            && u.Company.IsActive
+                    })
+                    .FirstOrDefaultAsync(
+                        context.HttpContext.RequestAborted);
+
+                // El usuario debe existir y estar activo.
+                if (user is null || !user.IsActive)
+                {
+                    context.Fail("El usuario no está activo.");
+                    return;
+                }
+
+                // Verificar que el rol del token siga vigente.
+                var tokenRole = principal?
+                    .FindFirst(ClaimTypes.Role)?.Value;
+
+                if (tokenRole != user.RoleName)
+                {
+                    context.Fail("Los permisos del usuario han cambiado.");
+                    return;
+                }
+
+                var tokenCompanyId = principal?
+                    .FindFirst("companyId")?.Value;
+
+                // El Administrador de Plataforma no pertenece
+                // a ninguna empresa ni departamento.
+                if (user.RoleId == SystemRoles.AdminPlataformaRoleId)
+                {
+                    if (user.CompanyId is not null ||
+                        user.DepartmentId is not null ||
+                        tokenCompanyId is not null)
+                    {
+                        context.Fail("Administrador de Plataforma no válido.");
+                    }
+
+                    return;
+                }
+
+                // Verificar que la empresa del token siga siendo
+                // la misma que tiene asignada el usuario.
+                if (!int.TryParse(tokenCompanyId, out var companyId) ||
+                    user.CompanyId != companyId)
+                {
+                    context.Fail("La empresa del usuario no es válida.");
+                    return;
+                }
+
+                // Bloquear el acceso si la empresa está desactivada.
+                if (!user.CompanyIsActive)
+                {
+                    context.Fail("La empresa está desactivada.");
+                    return;
+                }
+            }
         };
     });
 // Políticas por rol y por departamento (ver docs/matriz-de-permisos.md)
@@ -198,6 +295,19 @@ builder.Services.AddRateLimiter(options =>
             {
                 PermitLimit = 5,
                 Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Intentos de autenticación con Google por dirección IP.
+    options.AddPolicy("GoogleLogin", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(5),
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));

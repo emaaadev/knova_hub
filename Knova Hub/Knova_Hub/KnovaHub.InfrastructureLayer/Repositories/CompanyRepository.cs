@@ -41,4 +41,37 @@ public class CompanyRepository : ICompanyRepository
             throw new DuplicateEntityException("email", "Ese correo ya está registrado.");
         }
     }
+
+    // Lista todas las empresas, incluyendo las desactivadas.
+    public Task<List<Company>> GetAllAsync()
+    {
+        return _db.Companies
+            .AsNoTracking()
+            .OrderBy(c => c.Name)
+            .ToListAsync();
+    }
+
+    // Obtiene el primer usuario registrado de la empresa.
+    public Task<User?> GetOwnerAsync(int companyId)
+    {
+        return _db.Users
+            .AsNoTracking()
+            .Where(u => u.CompanyId == companyId)
+            .OrderBy(u => u.CreatedAt)
+            .ThenBy(u => u.Id)
+            .FirstOrDefaultAsync();
+    }
+
+    // Modifica únicamente el estado de la empresa.
+    public async Task<bool> UpdateStatusAsync(
+        int companyId,
+        bool isActive)
+    {
+        var affectedRows = await _db.Companies
+            .Where(c => c.Id == companyId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(c => c.IsActive, isActive));
+
+        return affectedRows > 0;
+    }
 }

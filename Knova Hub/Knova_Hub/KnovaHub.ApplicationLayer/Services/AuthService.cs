@@ -17,11 +17,16 @@ public class AuthService : IAuthService
 {
     private readonly IUserRepository _users;
     private readonly JwtSettings _jwt;
+    private readonly IGoogleTokenValidator _googleTokenValidator;
 
-    public AuthService(IUserRepository users, JwtSettings jwt)
+    public AuthService(
+        IUserRepository users,
+        JwtSettings jwt,
+        IGoogleTokenValidator googleTokenValidator)
     {
         _users = users;
         _jwt = jwt;
+        _googleTokenValidator = googleTokenValidator;
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto)
@@ -116,24 +121,54 @@ public class AuthService : IAuthService
     {
         var user = await _users.GetByEmailOrRncAsync(dto.Identifier);
 
-        if (user is null
-            || !user.IsActive
-            || !HasValidCompany(user)
-            || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
-        {
+        if (user is null || !user.IsActive)
             throw new InvalidCredentialsException();
-        }
+
+        // El Administrador de Plataforma solo puede ingresar con Google.
+        if (user.RoleId == SystemRoles.AdminPlataformaRoleId)
+            throw new InvalidCredentialsException();
+
+        // Primero se verifica la contraseña.
+        if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+            throw new InvalidCredentialsException();
+
+        // Verificar que el usuario pertenece a una empresa válida.
+        if (user.CompanyId is null || user.Company is null)
+            throw new InvalidCredentialsException();
+
+        // Impedir el acceso a empresas desactivadas.
+        if (!user.Company.IsActive)
+            throw new CompanyInactiveException();
 
         return BuildResponse(user);
     }
 
-    // El AdminPlataforma puede no tener empresa; el resto necesita una empresa activa.
-    private static bool HasValidCompany(User user)
+    public async Task<AuthResponseDto> LoginWithGoogleAsync(
+    GoogleLoginRequestDto dto)
     {
-        if (user.Company is null)
-            return user.CompanyId is null && user.RoleId == SystemRoles.AdminPlataformaRoleId;
+        // Validar el token y obtener el correo verificado por Google.
+        var email = await _googleTokenValidator
+            .ValidateAsync(dto.IdToken);
 
-        return user.Company.IsActive;
+        // Buscar una cuenta previamente registrada.
+        var user = await _users.GetByEmailOrRncAsync(email);
+
+        // Solo se permite el acceso al Administrador de Plataforma.
+        if (user is null
+            || !user.IsActive
+            || user.RoleId != SystemRoles.AdminPlataformaRoleId
+            || user.CompanyId is not null
+            || user.DepartmentId is not null
+            || !string.Equals(
+                user.Email,
+                email,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidCredentialsException();
+        }
+
+        // Generar el JWT propio de Knova Hub.
+        return BuildResponse(user);
     }
 
     private static bool IsStrongPassword(string password)
@@ -147,6 +182,10 @@ public class AuthService : IAuthService
     {
         var user = await _users.GetByIdAsync(userId)
             ?? throw new InvalidCredentialsException();
+
+        // El Administrador de Plataforma se autentica mediante Google.
+        if (user.RoleId == SystemRoles.AdminPlataformaRoleId)
+            throw new InvalidCredentialsException();
 
         if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
             throw new InvalidCredentialsException();

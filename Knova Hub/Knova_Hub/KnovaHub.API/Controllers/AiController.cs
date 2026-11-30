@@ -9,7 +9,7 @@ namespace KnovaHub.API.Controllers;
 
 [ApiController]
 [Route("api/ai")]
-[Authorize]
+[Authorize(Policy = Policies.AccesoEmpresarial)]
 public class AiController : ControllerBase
 {
     private readonly IQueryService _queryService;

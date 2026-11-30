@@ -10,7 +10,7 @@ namespace KnovaHub.API.Authorization;
 /// </summary>
 public static class Policies
 {
-    /// <summary>Solo AdminPlataforma (rol creado por seed; todavía no tiene panel).</summary>
+    /// <summary>Acceso exclusivo al Administrador de Plataforma.</summary>
     public const string AdminPlataforma = nameof(AdminPlataforma);
 
     /// <summary>Solo AdminEmpresa de una empresa.</summary>
@@ -31,6 +31,9 @@ public static class Policies
     /// </summary>
     public const string AccesoDepartamento = nameof(AccesoDepartamento);
 
+    /// <summary>Acceso exclusivo a usuarios empresariales.</summary>
+    public const string AccesoEmpresarial = nameof(AccesoEmpresarial);
+
     public static IServiceCollection AddKnovaAuthorization(this IServiceCollection services)
     {
         services.AddScoped<IAuthorizationHandler, DepartmentAccessHandler>();
@@ -40,6 +43,14 @@ public static class Policies
             options.AddPolicy(AdminPlataforma, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole(SystemRoles.AdminPlataformaRoleName));
+
+            options.AddPolicy(AccesoEmpresarial, p => p
+                .RequireAuthenticatedUser()
+                .RequireRole(
+                    SystemRoles.AdminEmpresaRoleName,
+                    SystemRoles.SupervisorRoleName,
+                    SystemRoles.UsuarioRoleName)
+                .RequireClaim(KnovaClaims.CompanyId));
 
             options.AddPolicy(AdminEmpresa, p => p
                 .RequireAuthenticatedUser()

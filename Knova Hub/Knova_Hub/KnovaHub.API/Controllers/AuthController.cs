@@ -56,9 +56,40 @@ public class AuthController : ControllerBase
             var response = await _auth.LoginAsync(dto);
             return Ok(response);
         }
+        catch (CompanyInactiveException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                code = "COMPANY_INACTIVE",
+                message = ex.Message
+            });
+        }
         catch (InvalidCredentialsException ex)
         {
             return Unauthorized(new { message = ex.Message });
+        }
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("GoogleLogin")]
+    [HttpPost("google")]
+    public async Task<IActionResult> LoginWithGoogle(
+    GoogleLoginRequestDto dto)
+    {
+        try
+        {
+            var response = await _auth.LoginWithGoogleAsync(dto);
+
+            return Ok(response);
+        }
+        catch (InvalidCredentialsException)
+        {
+            return Unauthorized(new
+            {
+                message = "La cuenta de Google no es válida " +
+                          "o no está autorizada para acceder " +
+                          "como Administrador de Plataforma."
+            });
         }
     }
 

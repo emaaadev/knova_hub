@@ -1,0 +1,191 @@
+
+/* ==========================================
+   KNOVA HUB - ADMINISTRACIÓN DE PLATAFORMA
+========================================== */
+
+/* Indicadores de empresas */
+
+.platform-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.platform-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.platform-stat-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.platform-stat strong {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--heading);
+}
+
+.stat-active strong {
+    color: var(--focus);
+}
+
+.stat-inactive strong {
+    color: var(--muted);
+}
+
+/* Buscador y filtros */
+
+.platform-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 200px;
+    align-items: end;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+/* Tabla de empresas */
+
+.platform-table {
+    margin-top: 16px;
+}
+
+    .platform-table .table {
+        min-width: 780px;
+    }
+
+/* Detalles de empresa */
+
+.platform-section-title {
+    margin-top: 24px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--heading);
+}
+
+.platform-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 18px;
+}
+
+    .platform-detail-grid > div {
+        min-width: 0;
+    }
+
+    .platform-detail-grid dt {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+        margin-bottom: 6px;
+    }
+
+    .platform-detail-grid dd {
+        margin: 0;
+        font-size: 14px;
+        color: var(--heading);
+        overflow-wrap: anywhere;
+    }
+
+/* Diseño responsive */
+
+@media (max-width: 900px) {
+    .platform-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .platform-stats {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .platform-stat {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .platform-stat strong {
+            font-size: 26px;
+        }
+
+    .platform-filters,
+    .platform-detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .platform-table .table {
+        min-width: 0;
+    }
+}
+
+/* Estados de las empresas */
+
+.platform-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+    .platform-status.is-active {
+        background: rgba(0, 150, 120, 0.12);
+        color: var(--focus);
+    }
+
+    .platform-status.is-inactive {
+        background: rgba(220, 38, 38, 0.10);
+        color: #dc2626;
+    }
+
+/* Ocultar detalles cuando no están seleccionados */
+
+#card-detalle[hidden] {
+    display: none !important;
+}
+
+#card-detalle {
+    scroll-margin-top: 90px;
+}
+
+/* Acciones de administración de empresas */
+
+.platform-table .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-desactivar {
+    color: #dc2626;
+    border-color: rgba(220, 38, 38, 0.35);
+}
+
+    .btn-desactivar:hover:not(:disabled) {
+        color: #dc2626;
+        background: rgba(220, 38, 38, 0.08);
+        border-color: #dc2626;
+    }
+
+.btn-activar {
+    color: var(--focus);
+    border-color: var(--focus);
+}
+
+    .btn-activar:hover:not(:disabled) {
+        color: var(--focus);
+        background: rgba(0, 150, 120, 0.10);
+    }

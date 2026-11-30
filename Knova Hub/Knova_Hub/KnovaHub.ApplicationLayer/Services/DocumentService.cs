@@ -633,9 +633,20 @@ public partial class DocumentService : IDocumentService
 
     private static int GetCompanyId(Actor actor)
     {
+        // Solo los roles empresariales pueden acceder al conocimiento.
+        if (actor.Role != SystemRoles.AdminEmpresaRoleName &&
+            actor.Role != SystemRoles.SupervisorRoleName &&
+            actor.Role != SystemRoles.UsuarioRoleName)
+        {
+            throw new UnauthorizedAccessException(
+                "No tienes permisos para acceder al conocimiento empresarial.");
+        }
+
         if (actor.CompanyId is not int companyId || companyId <= 0)
+        {
             throw new DataValidationException(
                 "El usuario no tiene una empresa válida.");
+        }
 
         return companyId;
     }
