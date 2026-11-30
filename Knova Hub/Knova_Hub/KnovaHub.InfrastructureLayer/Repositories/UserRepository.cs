@@ -23,7 +23,10 @@ public class UserRepository : IUserRepository
 
         IQueryable<User> query = _context.Users
             .Include(u => u.Role)
-            .Include(u => u.Company);
+            .Include(u => u.Company)
+            .Include(u => u.Department)
+            .Include(u => u.SupervisedDepartments)
+                 .ThenInclude(sd => sd.Department);
 
         // Si solo trae números es un RNC: entra la cuenta AdminEmpresa de esa empresa.
         if (value.Length > 0 && value.All(char.IsDigit))

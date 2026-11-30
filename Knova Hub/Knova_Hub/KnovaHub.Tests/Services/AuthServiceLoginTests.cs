@@ -149,6 +149,96 @@ public class AuthServiceLoginTests
         Assert.That(respuesta.Role, Is.EqualTo(SystemRoles.UsuarioRoleName));
     }
 
+    // ---------- Departamentos del usuario ----------
+
+    private static Department Depto(int id, string nombre, bool activo = true)
+        => new() { Id = id, Name = nombre, CompanyId = 5, IsActive = activo };
+
+    private User UsuarioConRol(int roleId, string roleName)
+    {
+        var usuario = TestData.UsuarioAdmin(HashValido);
+        usuario.RoleId = roleId;
+        usuario.Role = new Role { Id = roleId, Name = roleName };
+        return usuario;
+    }
+
+    [Test]
+    public async Task Login_UsuarioConDepartamento_DevuelveElNombreDeSuDepartamento()
+    {
+        var usuario = UsuarioConRol(SystemRoles.UsuarioRoleId, SystemRoles.UsuarioRoleName);
+        usuario.DepartmentId = 1;
+        usuario.Department = Depto(1, "Ventas");
+        RepositorioDevuelve(usuario);
+
+        var respuesta = await _service.LoginAsync(Login());
+
+        Assert.That(respuesta.Departments, Is.EqualTo(new[] { "Ventas" }));
+    }
+
+    [Test]
+    public async Task Login_SupervisorConVariosDepartamentos_DevuelveTodosEnOrdenAlfabetico()
+    {
+        var usuario = UsuarioConRol(SystemRoles.SupervisorRoleId, SystemRoles.SupervisorRoleName);
+        usuario.SupervisedDepartments = new List<SupervisorDepartment>
+        {
+            new() { SupervisorId = 10, DepartmentId = 1, Department = Depto(1, "Ventas") },
+            new() { SupervisorId = 10, DepartmentId = 2, Department = Depto(2, "Finanzas") },
+            new() { SupervisorId = 10, DepartmentId = 3, Department = Depto(3, "Operaciones") }
+        };
+        RepositorioDevuelve(usuario);
+
+        var respuesta = await _service.LoginAsync(Login());
+
+        Assert.That(respuesta.Departments, Is.EqualTo(new[] { "Finanzas", "Operaciones", "Ventas" }));
+    }
+
+    [Test]
+    public async Task Login_SupervisorConDepartamentoDesactivado_TambienLoIncluye()
+    {
+        var usuario = UsuarioConRol(SystemRoles.SupervisorRoleId, SystemRoles.SupervisorRoleName);
+        usuario.SupervisedDepartments = new List<SupervisorDepartment>
+        {
+            new() { SupervisorId = 10, DepartmentId = 1, Department = Depto(1, "Ventas") },
+            new() { SupervisorId = 10, DepartmentId = 2, Department = Depto(2, "Archivo", activo: false) }
+        };
+        RepositorioDevuelve(usuario);
+
+        var respuesta = await _service.LoginAsync(Login());
+
+        Assert.That(respuesta.Departments, Is.EqualTo(new[] { "Archivo", "Ventas" }));
+    }
+
+    [Test]
+    public async Task Login_DepartamentoRepetido_NoSeDuplica()
+    {
+        var usuario = UsuarioConRol(SystemRoles.SupervisorRoleId, SystemRoles.SupervisorRoleName);
+        usuario.DepartmentId = 1;
+        usuario.Department = Depto(1, "Ventas");
+        usuario.SupervisedDepartments = new List<SupervisorDepartment>
+        {
+            new() { SupervisorId = 10, DepartmentId = 1, Department = Depto(1, "Ventas") }
+        };
+        RepositorioDevuelve(usuario);
+
+        var respuesta = await _service.LoginAsync(Login());
+
+        Assert.That(respuesta.Departments, Is.EqualTo(new[] { "Ventas" }));
+    }
+
+    [Test]
+    public async Task Login_AdminEmpresaSinDepartamento_DevuelveListaVacia()
+    {
+        RepositorioDevuelve(TestData.UsuarioAdmin(HashValido));
+
+        var respuesta = await _service.LoginAsync(Login());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(respuesta.Departments, Is.Not.Null);
+            Assert.That(respuesta.Departments, Is.Empty);
+        });
+    }
+
     // ---------- AdminPlataforma (CompanyId opcional) ----------
 
     private static User AdminPlataformaSinEmpresa(string hash) => new()

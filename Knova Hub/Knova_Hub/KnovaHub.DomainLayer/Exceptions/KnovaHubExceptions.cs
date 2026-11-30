@@ -48,3 +48,11 @@ public class BusinessRuleException : Exception
     {
     }
 }
+
+/// <summary>El actor no tiene permiso sobre el recurso solicitado (403).</summary>
+public class ForbiddenException : Exception
+{
+    public ForbiddenException(string message) : base(message)
+    {
+    }
+}

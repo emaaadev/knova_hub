@@ -235,6 +235,27 @@ public class AuthEndpointTests
     }
 
     [Test]
+    public async Task Login_Devuelve200ConLosDepartamentosDelUsuario()
+    {
+        var esperado = RespuestaExitosa();
+        esperado.Departments = new List<string> { "Finanzas", "Ventas" };
+        _factory.AuthService.Setup(s => s.LoginAsync(It.IsAny<LoginRequestDto>()))
+            .ReturnsAsync(esperado);
+
+        var respuesta = await _client.PostAsJsonAsync("/api/auth/login",
+            new LoginRequestDto { Identifier = "contacto@empresa.com", Password = TestData.PasswordValida });
+        var cuerpo = await LeerJson(respuesta);
+        var departamentos = cuerpo.GetProperty("departments").EnumerateArray()
+            .Select(d => d.GetString()).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(respuesta.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(departamentos, Is.EqualTo(new[] { "Finanzas", "Ventas" }));
+        });
+    }
+
+    [Test]
     public async Task Login_CredencialesIncorrectas_Devuelve401ConMensaje()
     {
         _factory.AuthService.Setup(s => s.LoginAsync(It.IsAny<LoginRequestDto>()))

@@ -19,6 +19,37 @@
     <script src="./js/tema.js"></script>
 </head>
 
+<dialog class="confirm-dialog" id="modal-reset" aria-labelledby="reset-titulo">
+    <div class="confirm-body">
+        <h2 id="reset-titulo">Restablecer contraseña</h2>
+        <p>Usuario: <strong id="reset-usuario"></strong>. Deberá cambiarla en su próximo inicio de sesión.</p>
+
+        <form id="form-reset" novalidate autocomplete="off">
+            <div class="field">
+                <label for="fr-nueva">Nueva contraseña <span class="req">*</span></label>
+                <input type="password" id="fr-nueva" autocomplete="new-password">
+                <small class="inline-note">Mínimo 8 caracteres, un número y un carácter especial.</small>
+            </div>
+            <div class="field">
+                <label for="fr-confirmar">Confirmar contraseña <span class="req">*</span></label>
+                <input type="password" id="fr-confirmar" autocomplete="new-password">
+            </div>
+            <label class="reset-mostrar">
+                <input type="checkbox" id="fr-mostrar"> Mostrar contraseña
+            </label>
+
+            <div class="form-message" id="reset-message" role="alert" hidden></div>
+
+            <div class="confirm-actions">
+                <button type="button" class="btn" id="btn-reset-cancelar">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="btn-reset-guardar">Guardar</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+
+
 <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
 

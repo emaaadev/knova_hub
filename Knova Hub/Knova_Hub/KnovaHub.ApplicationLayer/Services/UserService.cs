@@ -10,6 +10,7 @@ namespace KnovaHub.ApplicationLayer.Services;
 public class UserService : IUserService
 {
     public const string MensajeDesactivarseASiMismo = "No puedes desactivarte a ti mismo.";
+    public const string MensajeSinPermisoReset = "No tienes permiso para restablecer la contraseña de este usuario.";
 
     private static readonly Dictionary<int, string> NombresDeRol = new()
     {
@@ -150,6 +151,27 @@ public class UserService : IUserService
         user.IsActive = isActive;
         await _users.UpdateAsync(user);
         return ToDto(user);
+    }
+
+    public async Task ResetPasswordAsync(Actor actor, int userId, ResetPasswordDto dto)
+    {
+        if (actor.CompanyId is not int companyId)
+            throw new ForbiddenException(MensajeSinPermisoReset);
+
+        // Si no existe o es de otra empresa, mismo 403: no revelamos si el id existe.
+        var user = await _users.GetByIdInCompanyAsync(companyId, userId)
+            ?? throw new ForbiddenException(MensajeSinPermisoReset);
+
+        if (dto.NewPassword != dto.ConfirmPassword)
+            throw new DataValidationException("confirmPassword", "Las contraseñas no coinciden.");
+
+        if (!PasswordPolicy.IsStrong(dto.NewPassword ?? string.Empty))
+            throw new DataValidationException("newPassword",
+                "La contraseña debe tener mínimo 8 caracteres, un número y un carácter especial.");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        user.MustChangePassword = true;
+        await _users.UpdateAsync(user);
     }
 
     private async Task<User> FindAsync(int companyId, int userId)
