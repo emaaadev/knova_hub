@@ -59,4 +59,12 @@ public class UsersController : ControllerBase
     {
         return Ok(await _users.SetActiveAsync(Actor, id, dto.IsActive));
     }
+
+    [HttpPut("{id:int}/reset-password")]
+    [Authorize(Policy = Policies.AdminEmpresa)]
+    public async Task<IActionResult> ResetPassword(int id, ResetPasswordDto dto)
+    {
+        await _users.ResetPasswordAsync(Actor, id, dto);
+        return NoContent();
+    }
 }

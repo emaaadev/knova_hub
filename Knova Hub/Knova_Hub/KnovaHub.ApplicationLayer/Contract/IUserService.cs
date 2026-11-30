@@ -16,4 +16,5 @@ public interface IUserService
     Task<UserDto> UpdateAsync(int companyId, int userId, UpdateUserDto dto);
 
     Task<UserDto> SetActiveAsync(Actor actor, int userId, bool isActive);
+    Task ResetPasswordAsync(Actor actor, int userId, ResetPasswordDto dto);
 }

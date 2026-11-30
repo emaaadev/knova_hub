@@ -1,3 +1,4 @@
+using KnovaHub.API.Filters;
 using KnovaHub.ApplicationLayer.DTOs;
 using KnovaHub.ApplicationLayer.Services;
 using KnovaHub.DomainLayer.Entities;
@@ -296,5 +297,79 @@ public class UserServiceTests
 
         _users.Verify(u => u.UpdateAsync(existente), Times.Once);
         Assert.That(r.IsActive, Is.False);
+    }
+
+    // ---------- Restablecer contraseña ----------
+
+    private const string ClaveNueva = "Nueva#2026";
+
+    private static ResetPasswordDto Reset(string nueva = ClaveNueva, string? confirmar = null) => new()
+    {
+        NewPassword = nueva,
+        ConfirmPassword = confirmar ?? nueva
+    };
+
+    [Test]
+    public async Task ResetPassword_Valido_CambiaHashYExigeCambioDeClave()
+    {
+        var existente = TestData.UsuarioDeEmpresa(11, SystemRoles.UsuarioRoleId, departmentId: DeptoVentas);
+        existente.PasswordHash = BCrypt.Net.BCrypt.HashPassword("Vieja#2026");
+        existente.MustChangePassword = false;
+        _users.Setup(u => u.GetByIdInCompanyAsync(Empresa, 11)).ReturnsAsync(existente);
+
+        await _service.ResetPasswordAsync(Admin, 11, Reset());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(BCrypt.Net.BCrypt.Verify(ClaveNueva, existente.PasswordHash), Is.True);
+            Assert.That(BCrypt.Net.BCrypt.Verify("Vieja#2026", existente.PasswordHash), Is.False);
+            Assert.That(existente.MustChangePassword, Is.True);
+        });
+        _users.Verify(u => u.UpdateAsync(existente), Times.Once);
+    }
+
+    [Test]
+    public void ResetPassword_UsuarioDeOtraEmpresa_LanzaForbidden()
+    {
+        Assert.ThrowsAsync<ForbiddenException>(() => _service.ResetPasswordAsync(Admin, 999, Reset()));
+        _users.Verify(u => u.UpdateAsync(It.IsAny<User>()), Times.Never);
+    }
+
+    [Test]
+    public void ResetPassword_ActorSinEmpresa_LanzaForbidden()
+    {
+        var plataforma = new Actor(1, null, SystemRoles.AdminPlataformaRoleName);
+
+        Assert.ThrowsAsync<ForbiddenException>(() => _service.ResetPasswordAsync(plataforma, 11, Reset()));
+        _users.Verify(u => u.UpdateAsync(It.IsAny<User>()), Times.Never);
+    }
+
+    [Test]
+    public void ResetPassword_ContrasenasNoCoinciden_LanzaDataValidation()
+    {
+        _users.Setup(u => u.GetByIdInCompanyAsync(Empresa, 11))
+            .ReturnsAsync(TestData.UsuarioDeEmpresa(11, SystemRoles.UsuarioRoleId, departmentId: DeptoVentas));
+
+        var ex = Assert.ThrowsAsync<DataValidationException>(() =>
+            _service.ResetPasswordAsync(Admin, 11, Reset(confirmar: "Otra#2026")));
+
+        Assert.That(ex!.Field, Is.EqualTo("confirmPassword"));
+        _users.Verify(u => u.UpdateAsync(It.IsAny<User>()), Times.Never);
+    }
+
+    [TestCase("Ab1#")]          // muy corta
+    [TestCase("SinNumero#!")]   // sin dígito
+    [TestCase("SinSimbolo123")] // sin carácter especial
+    [TestCase("")]              // vacía
+    public void ResetPassword_NoCumplePolitica_LanzaDataValidation(string clave)
+    {
+        _users.Setup(u => u.GetByIdInCompanyAsync(Empresa, 11))
+            .ReturnsAsync(TestData.UsuarioDeEmpresa(11, SystemRoles.UsuarioRoleId, departmentId: DeptoVentas));
+
+        var ex = Assert.ThrowsAsync<DataValidationException>(() =>
+            _service.ResetPasswordAsync(Admin, 11, Reset(clave)));
+
+        Assert.That(ex!.Field, Is.EqualTo("newPassword"));
+        _users.Verify(u => u.UpdateAsync(It.IsAny<User>()), Times.Never);
     }
 }

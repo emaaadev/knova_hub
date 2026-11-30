@@ -14,6 +14,7 @@ public class KnovaExceptionFilter : IExceptionFilter
         IActionResult? result = context.Exception switch
         {
             NotFoundException ex => new NotFoundObjectResult(new { message = ex.Message }),
+            ForbiddenException ex => new ObjectResult(new { message = ex.Message }) { StatusCode = 403 },
             BusinessRuleException ex => new ConflictObjectResult(new { message = ex.Message }),
             DuplicateEntityException ex => new ConflictObjectResult(new { field = ex.Field, message = ex.Message }),
             DataValidationException { Field: not null } ex => new BadRequestObjectResult(new { field = ex.Field, message = ex.Message }),
@@ -31,3 +32,4 @@ public class KnovaExceptionFilter : IExceptionFilter
         }
     }
 }
+
