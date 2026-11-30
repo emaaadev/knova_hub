@@ -22,6 +22,7 @@ public class KnovaHubDbContext : DbContext
     public DbSet<DocumentText> DocumentTexts => Set<DocumentText>();
     public DbSet<DocumentRead> DocumentReads => Set<DocumentRead>();
     public DbSet<QueryLog> QueryLogs => Set<QueryLog>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -150,6 +151,50 @@ public class KnovaHubDbContext : DbContext
                 .WithMany(r => r.Users)
                 .HasForeignKey(u => u.RoleId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(e =>
+        {
+            e.ToTable("PasswordResetTokens", t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_PasswordResetTokens_Expiration",
+                    "[ExpiresAt] > [CreatedAt]");
+            });
+
+            e.HasKey(t => t.Id);
+
+            e.Property(t => t.TokenHash)
+                .IsRequired()
+                .HasMaxLength(64)
+                .IsUnicode(false);
+
+            e.Property(t => t.CreatedAt)
+                .HasDefaultValueSql("GETUTCDATE()");
+
+            e.Property(t => t.ExpiresAt)
+                .IsRequired();
+
+            e.Property(t => t.UsedAt)
+                .IsConcurrencyToken();
+
+            e.Property(t => t.RevokedAt)
+                .IsConcurrencyToken();
+
+            // El hash de cada token debe ser único.
+            e.HasIndex(t => t.TokenHash)
+                .IsUnique()
+                .HasDatabaseName("IX_PasswordResetTokens_TokenHash");
+
+            // Facilita la búsqueda de tokens asociados a un usuario.
+            e.HasIndex(t => new { t.UserId, t.ExpiresAt })
+                .HasDatabaseName("IX_PasswordResetTokens_UserId_ExpiresAt");
+
+            // Relación con el usuario propietario del token.
+            e.HasOne(t => t.User)
+                .WithMany()
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Category>(e =>
@@ -334,7 +379,7 @@ public class KnovaHubDbContext : DbContext
 
             e.HasIndex(r => r.Email).HasDatabaseName("IX_UserRegistrationRequests_Email");
             e.HasIndex(r => new { r.CompanyId, r.Status }).HasDatabaseName("IX_UserRegistrationRequests_CompanyId_Status");
-
+                
             e.HasOne(r => r.Company)
                 .WithMany()
                 .HasForeignKey(r => r.CompanyId)

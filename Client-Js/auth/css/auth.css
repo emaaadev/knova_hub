@@ -456,3 +456,37 @@ img {
     opacity: 1;
     transform: translateY(0);
 }
+
+[hidden] {
+    display: none !important;
+}
+
+.form-message.is-success {
+    background: #e8f8f1;
+    border-color: #b7e4cf;
+    color: #127a4b;
+}
+
+.password-rules {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.password-rules li::before {
+    content: "○";
+    display: inline-block;
+    width: 18px;
+}
+
+.password-rules li.is-met {
+    color: #127a4b;
+}
+
+.password-rules li.is-met::before {
+    content: "✓";
+}

@@ -218,8 +218,6 @@ if (loginForm) {
             true
         );
 
-        // Quitar el indicador de la URL para que el aviso
-        // no reaparezca al recargar la página.
         window.history.replaceState(
             null,
             "",
@@ -227,7 +225,6 @@ if (loginForm) {
         );
     }
 }
-
 
 if (loginForm) {
     const submitButton = loginForm.querySelector("button[type=submit]");
@@ -268,7 +265,6 @@ if (loginForm) {
                 localStorage.setItem("knovaToken", data.token);
                 localStorage.setItem("knovaUser", JSON.stringify(data));
 
-                // Si entró con contraseña temporal, debe cambiarla antes de entrar al panel.
                 window.location.href = data.mustChangePassword
                     ? "../dashboard/cambiar-contrasena.html"
                     : "../dashboard/dashboard.html";
@@ -279,6 +275,265 @@ if (loginForm) {
             showMessage(loginForm, "No se pudo conectar con el servidor.", true);
         } finally {
             setLoading(submitButton, false);
+        }
+    });
+}
+
+const PASSWORD_RULES = {
+    length: (value) => value.length >= 8,
+    number: (value) => /\p{Nd}/u.test(value),
+    special: (value) => /[^\p{L}\p{Nd}\s\u0085]/u.test(value)
+};
+
+function isValidPassword(value) {
+    return Object.values(PASSWORD_RULES).every((rule) => rule(value));
+}
+
+function showSuccess(form, message) {
+    showMessage(form, message, false);
+    form.querySelector(".form-message").classList.add("is-success");
+}
+
+function hideMessage(form) {
+    const box = form.querySelector(".form-message");
+    box.hidden = true;
+    box.classList.remove("is-error", "is-success");
+}
+
+async function readJson(response) {
+    try {
+        return await response.json();
+    } catch {
+        return {};
+    }
+}
+
+const GENERIC_FORGOT_MESSAGE =
+    "Si el correo pertenece a un administrador de empresa, recibirás un enlace para " +
+    "restablecer tu contraseña. Si eres Supervisor o Usuario, solicita el " +
+    "restablecimiento al administrador de tu empresa.";
+
+const TOO_MANY_REQUESTS_MESSAGE =
+    "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.";
+
+const forgotForm = document.getElementById("forgot-form");
+
+if (forgotForm) {
+    const submitButton = forgotForm.querySelector("button[type=submit]");
+    submitButton.dataset.label = submitButton.textContent;
+
+    forgotForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearErrors(forgotForm);
+        hideMessage(forgotForm);
+
+        const email = forgotForm.email.value.trim();
+
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+            showError(forgotForm.email, "Ingresa un correo válido.");
+            return;
+        }
+
+        setLoading(submitButton, true);
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email })
+            });
+
+            if (response.ok) {
+                showSuccess(forgotForm, GENERIC_FORGOT_MESSAGE);
+                forgotForm.reset();
+            } else if (response.status === 429) {
+                showMessage(forgotForm, TOO_MANY_REQUESTS_MESSAGE, true);
+            } else {
+                const data = await readJson(response);
+                showMessage(forgotForm, data.message || "No se pudo procesar la solicitud.", true);
+            }
+        } catch {
+            showMessage(forgotForm, "No se pudo conectar con el servidor.", true);
+        } finally {
+            setLoading(submitButton, false);
+        }
+    });
+}
+
+const resetForm = document.getElementById("reset-form");
+
+if (resetForm) {
+    const submitButton = resetForm.querySelector("button[type=submit]");
+    submitButton.dataset.label = submitButton.textContent;
+
+    const expiredBox = document.getElementById("reset-expired");
+    const rulesList = document.getElementById("password-rules");
+
+    const token = new URLSearchParams(
+        window.location.search
+    ).get("token");
+
+    // Retirar el token de la URL por seguridad.
+    if (token) {
+        window.history.replaceState(
+            null,
+            "",
+            window.location.pathname
+        );
+    }
+
+    // Mostrar la pantalla de enlace inválido o expirado.
+    function showExpired(message) {
+        resetForm.hidden = true;
+
+        expiredBox.querySelector(".form-message").textContent =
+            message || "El enlace no es válido o ya expiró. Solicita uno nuevo.";
+
+        expiredBox.hidden = false;
+    }
+
+    // Comprobar que el enlace contiene un token.
+    if (!token || !token.trim()) {
+        showExpired("El enlace no es válido. Solicita uno nuevo.");
+    }
+
+    // Actualizar los requisitos de contraseña en tiempo real.
+    resetForm.password.addEventListener("input", () => {
+        const value = resetForm.password.value;
+
+        rulesList.querySelectorAll("[data-rule]").forEach((item) => {
+            item.classList.toggle(
+                "is-met",
+                PASSWORD_RULES[item.dataset.rule](value)
+            );
+        });
+    });
+
+    resetForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        if (!token || !token.trim()) return;
+
+        clearErrors(resetForm);
+        hideMessage(resetForm);
+
+        const password = resetForm.password.value;
+        const confirmar = resetForm.confirmar.value;
+
+        let valid = true;
+
+        // Validar la política de contraseña.
+        if (!isValidPassword(password)) {
+            showError(
+                resetForm.password,
+                "Mínimo 8 caracteres, un número y un carácter especial."
+            );
+
+            valid = false;
+        }
+
+        // Validar la confirmación.
+        if (password !== confirmar) {
+            showError(
+                resetForm.confirmar,
+                "Las contraseñas no coinciden."
+            );
+
+            valid = false;
+        }
+
+        if (!valid) return;
+
+        setLoading(submitButton, true);
+
+        let completed = false;
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/api/auth/reset-password`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        token,
+                        newPassword: password
+                    })
+                }
+            );
+
+            const data = await readJson(response);
+
+            // Restablecimiento exitoso.
+            if (response.ok) {
+                completed = true;
+
+                resetForm.reset();
+
+                showSuccessToast(
+                    "Contraseña actualizada. Ya puedes iniciar sesión."
+                );
+
+                setTimeout(() => {
+                    window.location.href = "login.html";
+                }, 1500);
+
+                return;
+            }
+
+            // Límite de solicitudes.
+            if (response.status === 429) {
+                showMessage(
+                    resetForm,
+                    TOO_MANY_REQUESTS_MESSAGE,
+                    true
+                );
+
+                return;
+            }
+
+            // Errores de validación del DTO.
+            const passwordErrors =
+                data.errors?.NewPassword ||
+                data.errors?.newPassword;
+
+            if (passwordErrors?.length) {
+                showError(
+                    resetForm.password,
+                    passwordErrors[0]
+                );
+
+                return;
+            }
+
+            // Token inválido, utilizado o expirado.
+            if (
+                response.status === 400 &&
+                data.code === "INVALID_TOKEN"
+            ) {
+                showExpired(data.message);
+                return;
+            }
+
+            // Otros errores devueltos por el backend.
+            showMessage(
+                resetForm,
+                data.message ||
+                "No se pudo restablecer la contraseña.",
+                true
+            );
+
+        } catch {
+            showMessage(
+                resetForm,
+                "No se pudo conectar con el servidor.",
+                true
+            );
+        } finally {
+            if (!completed) {
+                setLoading(submitButton, false);
+            }
         }
     });
 }
