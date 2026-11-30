@@ -35,6 +35,7 @@ async function init() {
     });
 
     document.getElementById("f-rol").addEventListener("change", actualizarVisibilidadDepartamento);
+    configurarModalReset();
 
     if (esAdmin) {
         await cargarDepartamentos();
@@ -96,6 +97,7 @@ async function cargarUsuarios() {
                     <button class="btn btn-sm ${u.isActive ? "btn-danger" : ""}" data-accion="activo" data-id="${u.id}" data-activo="${!u.isActive}">
                         ${u.isActive ? "Desactivar" : "Activar"}
                     </button>
+                    <button class="btn btn-sm" data-accion="reset" data-id="${u.id}">Restablecer contraseña</button>
                 </div>`;
         }
 
@@ -120,6 +122,7 @@ async function cargarUsuarios() {
             if (accion === "editar") abrirFormulario("edit", user);
             else if (accion === "rol") abrirFormulario("role", user);
             else if (accion === "activo") cambiarEstado(user, btn.dataset.activo === "true");
+            else if (accion === "reset") abrirModalReset(user, btn);
         });
     });
 }
@@ -290,6 +293,94 @@ async function guardar() {
     } catch (err) {
         const camposApi = { email: "f-email", fullname: "f-nombre", departmentid: "f-departamento" };
         if (!Validar.errorDeServidor(err, camposApi)) mostrarMensaje(err.message, true);
+    } finally {
+        UI.ocupado(boton, false);
+    }
+}
+
+// Restablecer contraseña (solo AdminEmpresa)
+let usuarioReset = null;
+let botonOrigenReset = null;
+
+function cambiarVisibilidadReset(mostrar) {
+    ["fr-nueva", "fr-confirmar"].forEach((id) => {
+        document.getElementById(id).type = mostrar ? "text" : "password";
+    });
+}
+
+function configurarModalReset() {
+    const modal = document.getElementById("modal-reset");
+
+    document.getElementById("form-reset").addEventListener("submit", guardarReset);
+    document.getElementById("btn-reset-cancelar").addEventListener("click", () => modal.close());
+    document.getElementById("fr-mostrar").addEventListener("change", (e) => cambiarVisibilidadReset(e.target.checked));
+
+    // Clic en el fondo oscuro cancela, pero solo si el clic empezó ahí
+    // (evita cerrar al arrastrar una selección de texto fuera del cuadro). Escape lo maneja <dialog>.
+    let pulsoEnFondo = false;
+    modal.addEventListener("mousedown", (e) => { pulsoEnFondo = e.target === modal; });
+    modal.addEventListener("click", (e) => { if (e.target === modal && pulsoEnFondo) modal.close(); });
+
+    // Al cerrar, sin importar cómo, se limpia todo y no se modifica ninguna contraseña.
+    modal.addEventListener("close", () => {
+        document.getElementById("form-reset").reset();
+        cambiarVisibilidadReset(false);
+        Validar.limpiar(modal);
+        usuarioReset = null;
+        botonOrigenReset?.focus();
+        botonOrigenReset = null;
+    });
+}
+
+function abrirModalReset(user, boton) {
+    usuarioReset = user;
+    botonOrigenReset = boton;
+    document.getElementById("reset-message").hidden = true;
+    document.getElementById("reset-usuario").textContent = `${user.fullName} (${user.email})`;
+    document.getElementById("modal-reset").showModal();
+    document.getElementById("fr-nueva").focus();
+}
+
+async function guardarReset(event) {
+    event.preventDefault();
+    if (!usuarioReset) return;
+
+    const R = Validar.reglas;
+    const mensaje = document.getElementById("reset-message");
+    mensaje.hidden = true;
+
+    const valido = Validar.revisar([
+        { campo: "fr-nueva", reglas: [R.obligatorio("Ingresa la nueva contraseña."), R.contrasenaSegura()] },
+        {
+            campo: "fr-confirmar",
+            reglas: [
+                R.obligatorio("Confirma la nueva contraseña."),
+                R.igualA("fr-nueva", "Las contraseñas no coinciden.")
+            ]
+        }
+    ]);
+    if (!valido) return;
+
+    const body = {
+        newPassword: document.getElementById("fr-nueva").value,
+        confirmPassword: document.getElementById("fr-confirmar").value
+    };
+
+    const boton = document.getElementById("btn-reset-guardar");
+    UI.ocupado(boton, true, "Guardando…");
+
+    try {
+        await App.api(`/api/users/${usuarioReset.id}/reset-password`, { method: "PUT", body });
+        const nombre = usuarioReset.fullName;
+        document.getElementById("modal-reset").close();
+        UI.aviso(`Contraseña de ${nombre} restablecida. Deberá cambiarla en su próximo inicio de sesión.`);
+    } catch (err) {
+        const camposApi = { newpassword: "fr-nueva", confirmpassword: "fr-confirmar" };
+        if (!Validar.errorDeServidor(err, camposApi)) {
+            mensaje.textContent = err.message;
+            mensaje.className = "form-message is-error";
+            mensaje.hidden = false;
+        }
     } finally {
         UI.ocupado(boton, false);
     }

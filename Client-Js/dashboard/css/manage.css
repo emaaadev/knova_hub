@@ -441,3 +441,7 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+#form-reset .field { margin-top: 14px; }
+#form-reset .field-error { margin-top: 4px; font-size: 12px; }
+.reset-mostrar { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
