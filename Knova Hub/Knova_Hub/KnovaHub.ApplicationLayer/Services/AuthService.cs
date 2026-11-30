@@ -17,11 +17,16 @@ public class AuthService : IAuthService
 {
     private readonly IUserRepository _users;
     private readonly JwtSettings _jwt;
+    private readonly IGoogleTokenValidator _googleTokenValidator;
 
-    public AuthService(IUserRepository users, JwtSettings jwt)
+    public AuthService(
+        IUserRepository users,
+        JwtSettings jwt,
+        IGoogleTokenValidator googleTokenValidator)
     {
         _users = users;
         _jwt = jwt;
+        _googleTokenValidator = googleTokenValidator;
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto)
@@ -116,14 +121,47 @@ public class AuthService : IAuthService
     {
         var user = await _users.GetByEmailOrRncAsync(dto.Identifier);
 
-        if (user is null
-            || !user.IsActive
-            || !HasValidCompany(user)
+        if (user is null || !user.IsActive)
+            throw new InvalidCredentialsException();
+
+        // El Administrador de Plataforma solo puede ingresar con Google.
+        if (user.RoleId == SystemRoles.AdminPlataformaRoleId)
+            throw new InvalidCredentialsException();
+
+        if (!HasValidCompany(user)
             || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
         {
             throw new InvalidCredentialsException();
         }
 
+        return BuildResponse(user);
+    }
+
+    public async Task<AuthResponseDto> LoginWithGoogleAsync(
+    GoogleLoginRequestDto dto)
+    {
+        // Validar el token y obtener el correo verificado por Google.
+        var email = await _googleTokenValidator
+            .ValidateAsync(dto.IdToken);
+
+        // Buscar una cuenta previamente registrada.
+        var user = await _users.GetByEmailOrRncAsync(email);
+
+        // Solo se permite el acceso al Administrador de Plataforma.
+        if (user is null
+            || !user.IsActive
+            || user.RoleId != SystemRoles.AdminPlataformaRoleId
+            || user.CompanyId is not null
+            || user.DepartmentId is not null
+            || !string.Equals(
+                user.Email,
+                email,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidCredentialsException();
+        }
+
+        // Generar el JWT propio de Knova Hub.
         return BuildResponse(user);
     }
 
@@ -147,6 +185,10 @@ public class AuthService : IAuthService
     {
         var user = await _users.GetByIdAsync(userId)
             ?? throw new InvalidCredentialsException();
+
+        // El Administrador de Plataforma se autentica mediante Google.
+        if (user.RoleId == SystemRoles.AdminPlataformaRoleId)
+            throw new InvalidCredentialsException();
 
         if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
             throw new InvalidCredentialsException();

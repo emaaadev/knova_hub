@@ -63,6 +63,29 @@ public class AuthController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("GoogleLogin")]
+    [HttpPost("google")]
+    public async Task<IActionResult> LoginWithGoogle(
+    GoogleLoginRequestDto dto)
+    {
+        try
+        {
+            var response = await _auth.LoginWithGoogleAsync(dto);
+
+            return Ok(response);
+        }
+        catch (InvalidCredentialsException)
+        {
+            return Unauthorized(new
+            {
+                message = "La cuenta de Google no es válida " +
+                          "o no está autorizada para acceder " +
+                          "como Administrador de Plataforma."
+            });
+        }
+    }
+
+    [AllowAnonymous]
     [EnableRateLimiting("ForgotPassword")]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(

@@ -14,6 +14,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Runtime;
 using System.Text;
+using KnovaHub.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -70,6 +71,13 @@ builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IRegistrationRequestService, RegistrationRequestService>();
+// Validación de tokens de Google.
+builder.Services.AddScoped<
+    IGoogleTokenValidator,
+    GoogleTokenValidator>();
+
+// Servicios existentes
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 
 // Repositorios de documentos, categorías y etiquetas
@@ -198,6 +206,19 @@ builder.Services.AddRateLimiter(options =>
             {
                 PermitLimit = 5,
                 Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Intentos de autenticación con Google por dirección IP.
+    options.AddPolicy("GoogleLogin", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(5),
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));

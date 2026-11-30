@@ -101,6 +101,20 @@ function requireSession() {
         return null;
     }
 
+    // Separar el panel de plataforma del panel empresarial.
+    const isPlatformAdmin = user.role === "AdminPlataforma";
+    const isPlatformPage = currentPage() === "superadmin";
+
+    if (isPlatformAdmin && !isPlatformPage) {
+        window.location.replace("superadmin.html");
+        return null;
+    }
+
+    if (!isPlatformAdmin && isPlatformPage) {
+        window.location.replace("dashboard.html");
+        return null;
+    }
+
     // El usuario debe cambiar su contraseña.
     if (user.mustChangePassword) {
         window.location.replace("cambiar-contrasena.html");

@@ -1,4 +1,5 @@
 const API_BASE_URL = "http://localhost:5114";
+const GOOGLE_CLIENT_ID = "1064927053587-a2eqbnb79vcuc58eidg1esfr9v57b55b.apps.googleusercontent.com";
 
 const toggles = document.querySelectorAll(".password-toggle");
 
@@ -536,4 +537,120 @@ if (resetForm) {
             }
         }
     });
+}
+
+// ==========================================
+// Autenticación con Google - AdminPlataforma
+// ==========================================
+
+let googleLoginInProgress = false;
+
+async function handleGoogleCredential(response) {
+    if (!loginForm || googleLoginInProgress) return;
+
+    clearErrors(loginForm);
+    hideMessage(loginForm);
+
+    if (!response.credential) {
+        showMessage(
+            loginForm,
+            "No se pudo obtener la identidad de Google.",
+            true
+        );
+
+        return;
+    }
+
+    googleLoginInProgress = true;
+
+    try {
+        const result = await fetch(
+            `${API_BASE_URL}/api/auth/google`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    idToken: response.credential
+                })
+            }
+        );
+
+        const data = await readJson(result);
+
+        if (!result.ok) {
+            showMessage(
+                loginForm,
+                data.message ||
+                "No se pudo iniciar sesión con Google.",
+                true
+            );
+
+            return;
+        }
+
+        // Comprobación adicional en el frontend.
+        if (!data.token || data.role !== "AdminPlataforma") {
+            showMessage(
+                loginForm,
+                "No tienes autorización para acceder a la plataforma.",
+                true
+            );
+
+            return;
+        }
+
+        // Reutilizar el sistema de sesión existente.
+        localStorage.setItem("knovaToken", data.token);
+        localStorage.setItem("knovaUser", JSON.stringify(data));
+
+        // Redirigir al panel exclusivo del Superadmin.
+        window.location.href = "../dashboard/superadmin.html";
+
+    } catch {
+        showMessage(
+            loginForm,
+            "No se pudo conectar con el servidor.",
+            true
+        );
+    } finally {
+        googleLoginInProgress = false;
+    }
+}
+
+function initializeGoogleLogin() {
+    const container = document.getElementById(
+        "google-login-button"
+    );
+
+    if (!loginForm || !container) return;
+
+    if (!window.google?.accounts?.id) {
+        container.textContent =
+            "El inicio de sesión con Google no está disponible.";
+
+        return;
+    }
+
+    google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleCredential,
+        auto_select: false
+    });
+
+    google.accounts.id.renderButton(container, {
+        theme: "outline",
+        size: "large",
+        type: "standard",
+        text: "signin_with",
+        shape: "rectangular",
+        logo_alignment: "left",
+        locale: "es",
+        width: Math.min(container.clientWidth, 400)
+    });
+}
+
+if (loginForm) {
+    window.addEventListener("load", initializeGoogleLogin);
 }
