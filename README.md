@@ -76,6 +76,29 @@ Las credenciales de Google se encuentran en el Gist compartido por WhatsApp.
 
 **Importante:** No publicar las credenciales en el repositorio.
 
+---
+### Configuración de Google OAuth (Superadmin)
+
+Para habilitar el acceso del Administrador de Plataforma:
+
+1. Consultar el Gist compartido en el grupo de WhatsApp, donde se encuentra la configuración necesaria de User Secrets, incluyendo el servicio de correo electrónico y el Client ID de Google, además de la información de acceso a la cuenta del Superadmin.
+
+2. Abrir una terminal en la raíz del proyecto: `knova_hub\Knova Hub\Knova_Hub` (carpeta donde se encuentran `KnovaHub.API`, `KnovaHub.DomainLayer`, `KnovaHub.ApplicationLayer`, `KnovaHub.InfrastructureLayer`, etc.).
+
+3. Actualizar la base de datos:
+
+```powershell
+dotnet ef database update --project .\KnovaHub.InfrastructureLayer --startup-project .\KnovaHub.API
+```
+
+4. Ejecutar la API y abrir `Client-Js` mediante Live Server en el puerto `5500`.
+
+5. Seleccionar la opción de iniciar sesión con Google y utilizar la cuenta autorizada.
+
+**Cuenta del Superadmin:** `knovahub2@gmail.com`.
+
+El usuario se crea automáticamente mediante la migración correspondiente, por lo que no es necesario registrarlo manualmente en la base de datos.
+
 
 ## Configuración local: clave de la IA (Claude)
 

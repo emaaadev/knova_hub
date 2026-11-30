@@ -126,3 +126,66 @@
         min-width: 0;
     }
 }
+
+/* Estados de las empresas */
+
+.platform-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+    .platform-status.is-active {
+        background: rgba(0, 150, 120, 0.12);
+        color: var(--focus);
+    }
+
+    .platform-status.is-inactive {
+        background: rgba(220, 38, 38, 0.10);
+        color: #dc2626;
+    }
+
+/* Ocultar detalles cuando no están seleccionados */
+
+#card-detalle[hidden] {
+    display: none !important;
+}
+
+#card-detalle {
+    scroll-margin-top: 90px;
+}
+
+/* Acciones de administración de empresas */
+
+.platform-table .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-desactivar {
+    color: #dc2626;
+    border-color: rgba(220, 38, 38, 0.35);
+}
+
+    .btn-desactivar:hover:not(:disabled) {
+        color: #dc2626;
+        background: rgba(220, 38, 38, 0.08);
+        border-color: #dc2626;
+    }
+
+.btn-activar {
+    color: var(--focus);
+    border-color: var(--focus);
+}
+
+    .btn-activar:hover:not(:disabled) {
+        color: var(--focus);
+        background: rgba(0, 150, 120, 0.10);
+    }
